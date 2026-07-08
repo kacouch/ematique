@@ -1,0 +1,81 @@
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9096
+
+common:
+  path_prefix: /var/loki
+  replication_factor: 3
+  ring:
+    kvstore:
+      store: memberlist
+  storage:
+    s3:
+      bucketnames: ${LOKI_S3_BUCKET}
+      region: ${AWS_REGION}
+      s3forcepathstyle: false
+      insecure: false
+
+memberlist:
+  join_members:
+    - ${LOKI_MEMBERLIST_SERVICE:loki-memberlist}
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb
+      object_store: s3
+      schema: v13
+      index:
+        prefix: loki_index_
+        period: 24h
+
+storage_config:
+  tsdb_shipper:
+    active_index_directory: /var/loki/tsdb-index
+    cache_location: /var/loki/tsdb-cache
+    cache_ttl: 24h
+
+limits_config:
+  retention_period: 336h
+  ingestion_rate_mb: 64
+  ingestion_burst_size_mb: 128
+  max_query_parallelism: 32
+  split_queries_by_interval: 30m
+  reject_old_samples: true
+  reject_old_samples_max_age: 168h
+
+chunk_store_config:
+  max_look_back_period: 336h
+
+query_range:
+  align_queries_with_step: true
+  cache_results: true
+
+frontend:
+  compress_responses: true
+  log_queries_longer_than: 10s
+
+querier:
+  max_concurrent: 16
+
+compactor:
+  working_directory: /var/loki/compactor
+  delete_request_store: s3
+  retention_enabled: true
+  compaction_interval: 10m
+
+ruler:
+  enable_api: true
+  storage:
+    type: local
+    local:
+      directory: /var/loki/rules
+  rule_path: /var/loki/rules-temp
+  ring:
+    kvstore:
+      store: memberlist
+
+analytics:
+  reporting_enabled: false

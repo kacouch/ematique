@@ -1,0 +1,63 @@
+services:
+  loki:
+    image: grafana/loki:3.1.1
+    command: ["-config.file=/etc/loki/loki-config.yaml", "-config.expand-env=true"]
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./config/loki-config.local.yaml:/etc/loki/loki-config.yaml:ro
+      - loki-data:/loki
+    networks:
+      - logging
+
+  promtail:
+    image: grafana/promtail:3.1.1
+    command: ["-config.file=/etc/promtail/promtail-config.yaml", "-config.expand-env=true"]
+    depends_on:
+      - loki
+    volumes:
+      - ./config/promtail-config.yaml:/etc/promtail/promtail-config.yaml:ro
+      - demo-logs:/var/log/demo-app:ro
+      - promtail-positions:/var/lib/promtail
+    networks:
+      - logging
+
+  grafana:
+    image: grafana/grafana:11.1.4
+    depends_on:
+      - loki
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks:
+      - logging
+
+  demo-app:
+    build:
+      context: ./demo-app
+    environment:
+      APP_ENV: demo
+      APP_SERVICE: demo-app
+      LOG_PATH: /var/log/demo-app/app.log
+      LOG_INTERVAL_SECONDS: "1"
+    volumes:
+      - demo-logs:/var/log/demo-app
+    networks:
+      - logging
+
+volumes:
+  loki-data:
+  grafana-data:
+  demo-logs:
+  promtail-positions:
+
+networks:
+  logging:
+    driver: bridge
